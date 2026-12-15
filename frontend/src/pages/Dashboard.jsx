@@ -1,7 +1,8 @@
+
 import { useState, useEffect, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../api/axios';
-import { Link , useNavigate} from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 function Dashboard() {
   const { user } = useContext(AuthContext);
@@ -11,52 +12,71 @@ function Dashboard() {
   const [monthlyTotal, setMonthlyTotal] = useState(0);
   const [categoryData, setCategoryData] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch Dashboard Data
+  const loadDashboardData = async () => {
+    try {
+      const [totalRes, monthlyRes, categoryRes, expensesRes] =
+        await Promise.all([
+          API.get('/expenses/summary/total'),
+          API.get('/expenses/summary/monthly'),
+          API.get('/expenses/summary/category'),
+          API.get('/expenses')
+        ]);
+
+      setTotal(totalRes.data.total);
+      setMonthlyTotal(monthlyRes.data.total);
+      setCategoryData(categoryRes.data);
+      setExpenses(expensesRes.data);
+
+    } catch (error) {
+      console.error('Dashboard error:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const [totalRes, monthlyRes, categoryRes, expensesRes] =
-          await Promise.all([
-            API.get('/expenses/summary/total'),
-            API.get('/expenses/summary/monthly'),
-            API.get('/expenses/summary/category'),
-            API.get('/expenses')
-          ]);
-
-        setTotal(totalRes.data.total);
-        setMonthlyTotal(monthlyRes.data.total);
-        setCategoryData(categoryRes.data);
-        setExpenses(expensesRes.data);
-
-      } catch (error) {
-        console.error('Dashboard error:', error);
-      }
-    };
-
-    fetchDashboardData();
+    loadDashboardData();
   }, []);
 
+  // Format Amount
   const formatAmount = (amount) =>
     Number(amount).toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });
 
-    const handleDelete = async (id) => {
-       const confirmDelete = window.confirm('Are you sure you want to delete this expense?');
-       if (!confirmDelete) return;
+  // Delete Expense
+  const handleDelete = async (id) => {
+    const confirmDelete = window.confirm(
+      'Are you sure you want to delete this expense?'
+    );
 
-       try{
-        await API.delete(`/expenses/${id}`);
-        setExpenses((prev) =>
-         prev.filter((expense) => expense._id !== id)
-        );
-        alert('Expense deleted successfully!');
-       }catch (error) {
-        console.error('Error deleting expense:', error);
-        alert('Failed to delete expense. Please try again.');
-       }
+    if (!confirmDelete) return;
+
+    try {
+      await API.delete(`/expenses/${id}`);
+
+      alert('Expense deleted successfully!');
+
+      // Refresh all Dashboard data
+      await loadDashboardData();
+
+    } catch (error) {
+      console.error('Error deleting expense:', error);
+      alert('Failed to delete expense. Please try again.');
     }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-gray-500 text-lg">Loading Dashboard...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-100 p-6">
@@ -64,23 +84,24 @@ function Dashboard() {
       <div className="max-w-6xl mx-auto">
 
         {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+
           <div>
-           <h1 className="text-3xl font-bold text-gray-800">
-             Dashboard
-           </h1>
-           <p className="text-gray-500 mt-2">
-             Welcome back, {user?.name}!
-           </p>
-         </div>
+            <h1 className="text-3xl font-bold text-gray-800">
+              Dashboard
+            </h1>
 
-         <Link
-           to="/add-expense"
-           className="bg-blue-600 text-white px-5 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
-           >
-           + Add Expense
-         </Link>
+            <p className="text-gray-500 mt-2">
+              Welcome back, {user?.name}!
+            </p>
+          </div>
 
+          <Link
+            to="/add-expense"
+            className="bg-blue-600 text-white px-5 py-3 rounded-lg hover:bg-blue-700 transition font-medium text-center"
+          >
+            + Add Expense
+          </Link>
 
         </div>
 
@@ -89,6 +110,7 @@ function Dashboard() {
 
           <div className="bg-white p-6 rounded-xl shadow-sm">
             <p className="text-gray-500">Total Expenses</p>
+
             <h2 className="text-3xl font-bold text-gray-800 mt-3">
               ₹ {formatAmount(total)}
             </h2>
@@ -96,6 +118,7 @@ function Dashboard() {
 
           <div className="bg-white p-6 rounded-xl shadow-sm">
             <p className="text-gray-500">This Month</p>
+
             <h2 className="text-3xl font-bold text-blue-600 mt-3">
               ₹ {formatAmount(monthlyTotal)}
             </h2>
@@ -111,9 +134,12 @@ function Dashboard() {
           </h2>
 
           {categoryData.length === 0 ? (
-            <p className="text-gray-500">No category data available.</p>
+            <p className="text-gray-500">
+              No category data available.
+            </p>
           ) : (
             <div className="space-y-4">
+
               {categoryData.map((category) => {
                 const percentage = total > 0
                   ? (Number(category.total) / total) * 100
@@ -121,10 +147,12 @@ function Dashboard() {
 
                 return (
                   <div key={category._id}>
+
                     <div className="flex justify-between mb-2">
                       <span className="text-gray-700 font-medium">
                         {category._id}
                       </span>
+
                       <span className="text-gray-600">
                         ₹ {formatAmount(category.total)}
                       </span>
@@ -136,9 +164,11 @@ function Dashboard() {
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
+
                   </div>
                 );
               })}
+
             </div>
           )}
 
@@ -152,68 +182,91 @@ function Dashboard() {
           </h2>
 
           {expenses.length === 0 ? (
-            <p className="text-gray-500">No expenses found.</p>
+            <p className="text-gray-500 py-5 text-center">
+              No expenses found. Add your first expense!
+            </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+
+              <table className="w-full min-w-[650px] text-left">
+
                 <thead>
                   <tr className="border-b text-gray-500 text-sm uppercase">
                     <th className="py-3">Title</th>
                     <th className="py-3">Category</th>
                     <th className="py-3">Date</th>
                     <th className="py-3 text-right">Amount</th>
-                    <th className="p-4">Actions</th>
+                    <th className="py-3 text-right">Actions</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {expenses.slice(0, 5).map((expense) => (
+
                     <tr
                       key={expense._id}
                       className="border-b last:border-0 text-gray-700"
                     >
+
                       <td className="py-4 font-medium">
                         {expense.title}
                       </td>
+
                       <td className="py-4">
                         {expense.category}
                       </td>
+
                       <td className="py-4">
                         {new Date(expense.date).toLocaleDateString()}
                       </td>
+
                       <td className="py-4 text-right font-semibold">
                         ₹ {formatAmount(expense.amount)}
                       </td>
 
-                      <td className="py-4 space-x-2 flex justify-end ">
-                        <button
-                          onClick={() => navigate(`/edit-expense/${expense._id}`)}
-                          className="bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600"
-                         >
-                         Edit
-                       </button>
+                      <td className="py-4">
+                        <div className="flex justify-end gap-2">
 
-                       <button
-                         onClick={() => handleDelete(expense._id)}
-                         className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
-                         >
-                         Delete
-                       </button>
+                          <button
+                            onClick={() =>
+                              navigate(`/edit-expense/${expense._id}`)
+                            }
+                            className="bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600 transition"
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            onClick={() => handleDelete(expense._id)}
+                            className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition"
+                          >
+                            Delete
+                          </button>
+
+                        </div>
                       </td>
+
                     </tr>
+
                   ))}
                 </tbody>
+
               </table>
-              <div className="text-center mt-5">
-                <Link
-                 to="/expenses"
-                 className="text-blue-600 font-medium hover:underline"
-                 >
-                 See All Expenses →
-               </Link>
-             </div>
+
             </div>
           )}
+
+          {/* See All Expenses */}
+          <div className="text-center mt-6 border-t pt-5">
+
+            <Link
+              to="/expenses"
+              className="text-blue-600 font-semibold hover:text-blue-800 transition"
+            >
+              See All Expenses →
+            </Link>
+
+          </div>
 
         </div>
 
